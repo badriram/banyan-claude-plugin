@@ -39,6 +39,14 @@ STATE_DIR="$HOME/.banyan/hook_state"
 mkdir -p "$STATE_DIR"
 
 INPUT=$(cat)
+
+# Only in a repo where the user enabled Banyan check-ins (banyan-opt-in.sh).
+. "$(cd "$(dirname "$0")" && pwd)/banyan-opt-in.sh"
+banyan_repo_state "$INPUT"
+if [ "$BANYAN_STATE" != "enabled" ]; then
+    echo "{}"
+    exit 0
+fi
 SESSION_ID=$(echo "$INPUT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('session_id','unknown'))" 2>/dev/null)
 
 # One-shot block per session: first /compact attempt forces a checkin
@@ -56,9 +64,4 @@ fi
 touch "$MARKER"
 echo "[$(date '+%H:%M:%S')] PRE-COMPACT first-block for session $SESSION_ID" >> "$STATE_DIR/hook.log"
 
-cat << 'HOOKJSON'
-{
-  "decision": "block",
-  "reason": "Context compaction imminent. Call banyan_checkin NOW with agent_id + trunk_id + BOTH: (1) diary_entry capturing the specific WIP about to be lost — the moment-level facts (a decision, a blocker, the why behind the code that just shipped) that compaction will eat; (2) handoff with the at-a-glance summary that surfaces on the very next checkin (what shipped, what's blocked, what to do first). The diary entry is append-only and resurfaces on next session_start; handoff overwrites but is the first thing future-you sees. Example: banyan_checkin({ agent_id: 'code-builder', trunk_id: '<your-current-trunk>', diary_entry: 'Pre-compact moment: about to merge RRULE recurrence PR. EXDATE TZ-normalization scoped to recurrence path only. e2e green on staging.', handoff: 'RRULE work_item recurrence shipping. Staging green. PR ready. Frontend RecurrencePicker.tsx + backend recurrence.go + leaf schema RRULE/DTSTART/EXDATE. Next: prod deploy.' }). This is your last chance before compaction. After your checkin completes, tell the user that /compact can be retried — this hook lets the second attempt through (the hook itself does not retry automatically)."
-}
-HOOKJSON
+banyan_block "Context compaction imminent. Call banyan_checkin NOW with agent_id + trunk_id + BOTH: (1) diary_entry capturing the specific WIP about to be lost — the moment-level facts (a decision, a blocker, the why behind the code that just shipped) that compaction will eat; (2) handoff with the at-a-glance summary that surfaces on the very next checkin (what shipped, what's blocked, what to do first). The diary entry is append-only and resurfaces on next session_start; handoff overwrites but is the first thing future-you sees. Example: banyan_checkin({ agent_id: 'code-builder', trunk_id: '<your-current-trunk>', diary_entry: 'Pre-compact moment: about to merge RRULE recurrence PR. EXDATE TZ-normalization scoped to recurrence path only. e2e green on staging.', handoff: 'RRULE work_item recurrence shipping. Staging green. PR ready. Frontend RecurrencePicker.tsx + backend recurrence.go + leaf schema RRULE/DTSTART/EXDATE. Next: prod deploy.' }). This is your last chance before compaction. After your checkin completes, tell the user that /compact can be retried — this hook lets the second attempt through (the hook itself does not retry automatically)."
