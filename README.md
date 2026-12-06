@@ -66,3 +66,27 @@ To enable the diary hooks, add to `.claude/settings.local.json`:
 - **Pre-Compact Hook** (PreCompact event): Before context window compression, prompts for a final `diary_entry` plus a `handoff` summary.
 
 The hooks preserve Banyan's deliberate authorship model — the AI writes each entry itself; nothing is auto-ingested into the graph.
+
+### Per-repo opt-in
+
+The hooks only act in repos where you've chosen to use Banyan. You decide once per repo:
+
+- **Undecided:** at the start of the first session in a repo, the Startup Hook asks you once whether to use Banyan check-ins there, and records your answer. The other hooks stay silent until then.
+- **Enabled:** all three hooks prompt as described above.
+- **Disabled:** every hook stays silent. You won't be asked again.
+
+Your choice is stored in `~/.banyan/repos.json`, keyed by the repo's git root. To change it:
+
+```bash
+bash hooks/banyan-repo.sh enable  [DIR] [--trunk bnyn-…] [--agent code-builder] [--role code-builder]
+bash hooks/banyan-repo.sh disable [DIR]
+bash hooks/banyan-repo.sh status  [DIR]
+```
+
+A repo can also opt itself in for everyone by committing `.claude/banyan.json`, which may name its trunk:
+
+```json
+{ "trunk_id": "bnyn-…", "agent_id": "code-builder", "role": "code-builder" }
+```
+
+The hooks pass that trunk, agent_id and role on in their prompts. If you've disabled the repo, your choice still wins over this file.

@@ -45,6 +45,14 @@ mkdir -p "$STATE_DIR"
 # Read JSON input from stdin
 INPUT=$(cat)
 
+# Only in a repo where the user enabled Banyan check-ins (banyan-opt-in.sh).
+. "$(cd "$(dirname "$0")" && pwd)/banyan-opt-in.sh"
+banyan_repo_state "$INPUT"
+if [ "$BANYAN_STATE" != "enabled" ]; then
+    echo "{}"
+    exit 0
+fi
+
 # Parse fields in a single Python call
 eval $(echo "$INPUT" | python3 -c "
 import sys, json, re
@@ -113,12 +121,7 @@ if [ "$SINCE_LAST" -ge "$SAVE_INTERVAL" ] && [ "$EXCHANGE_COUNT" -gt 0 ]; then
     echo "$EXCHANGE_COUNT" > "$LAST_SAVE_FILE"
     echo "[$(date '+%H:%M:%S')] TRIGGERING CAPTURE at exchange $EXCHANGE_COUNT" >> "$STATE_DIR/hook.log"
 
-    cat << 'HOOKJSON'
-{
-  "decision": "block",
-  "reason": "Banyan diary checkpoint. Call banyan_checkin with agent_id + trunk_id + diary_entry capturing ONE specific moment from the last ~30 exchanges: a decision, a blocker, a step completed, a hypothesis worth remembering. ≤4KB (server rejects oversize, doesn't truncate). Append-only — accumulates across sessions and resurfaces on next session_start. Pass the SAME trunk_id you've been working on (diary is scoped to your (user, agent_id, trunk_id) cell — omitting trunk_id means no diary write). Do NOT pass handoff here (that's reserved for PreCompact / end-of-session). Example: banyan_checkin({ agent_id: 'code-builder', trunk_id: '<your-current-trunk>', diary_entry: 'Resolved EXDATE TZ collision by scoping normalization to recurrence path only — calendar leaves keep floating tz.' }). Then continue your work."
-}
-HOOKJSON
+    banyan_block "Banyan diary checkpoint. Call banyan_checkin with agent_id + trunk_id + diary_entry capturing ONE specific moment from the last ~30 exchanges: a decision, a blocker, a step completed, a hypothesis worth remembering. ≤4KB (server rejects oversize, doesn't truncate). Append-only — accumulates across sessions and resurfaces on next session_start. Pass the SAME trunk_id you've been working on (diary is scoped to your (user, agent_id, trunk_id) cell — omitting trunk_id means no diary write). Do NOT pass handoff here (that's reserved for PreCompact / end-of-session). Example: banyan_checkin({ agent_id: 'code-builder', trunk_id: '<your-current-trunk>', diary_entry: 'Resolved EXDATE TZ collision by scoping normalization to recurrence path only — calendar leaves keep floating tz.' }). Then continue your work."
 else
     echo "{}"
 fi
